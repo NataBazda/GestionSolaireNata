@@ -48,6 +48,7 @@ h2{margin:4px 4px 0;font-size:.75rem;letter-spacing:.08em;text-transform:upperca
 .chip b{display:block;font-size:1.05rem;color:var(--k)}
 .chip small{display:block;font-size:.68rem;color:var(--mu);min-height:1em}
 .chip.on{--k:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--c))}
+.chip.ouv{--k:#d97706;border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 16%,var(--c))}
 .thermos{display:flex;justify-content:space-around;gap:2px}
 .thermo{display:flex;flex-direction:column;align-items:center;width:19%;max-width:84px;--p:0;--col:#2563eb;--mn:0;--mx:0}
 .thermo>b{font-size:.68rem;text-align:center;line-height:1.2;white-space:nowrap}
@@ -200,6 +201,13 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="chip" id="c_salon"><span class="l" id="lblSalon">🛋️ Chauf. salon</span><b id="s_salon">--</b></div>
   </div>
 
+  <h2>🚗 Garage</h2>
+  <div class="chips">
+    <div class="chip" id="c_ve"><span class="l">🚗 Recharge VE</span><b id="s_ve">--</b><small id="m_ve">&nbsp;</small></div>
+    <div class="chip" id="c_spring"><span class="l">🚪 Spring</span><b id="s_spring">--</b><small>&nbsp;</small></div>
+    <div class="chip" id="c_tesla"><span class="l">🚪 Tesla</span><b id="s_tesla">--</b><small>&nbsp;</small></div>
+  </div>
+
   <h2>🌡️ Températures (min / max 24 h) et niveaux</h2>
   <div class="carte thermos">
     <div class="thermo" id="thermoExt"><b>🌤️<br>Extérieur</b><span class="val" id="valExt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmExt">&nbsp;</small></div>
@@ -243,7 +251,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
   <div class="carte"><div id="curve_chart_Temp" class="graph"></div></div>
   <h2>ThingSpeak</h2>
   <div class="ts">
-    <iframe class="ts1" data-src="https://thingspeak.com/channels/1922173/charts/3?bgcolor=%23ffffff&color=%23d62020&days=1&dynamic=true&title=Cumulus&type=step"></iframe>
+    <iframe class="ts1" data-src="https://thingspeak.com/channels/1922173/charts/3?bgcolor=%23ffffff&color=%23d62020&days=1&dynamic=true&title=Chauffage&type=step"></iframe>
     <iframe class="ts1" data-src="https://thingspeak.com/channels/1922173/charts/5?color=%23eeff00&days=2&dynamic=true&title=Photovolta%C3%AFque&type=spline&yaxismin=0"></iframe>
     <iframe class="ts1" data-src="https://thingspeak.com/channels/1922173/charts/8?bgcolor=%23ffffff&color=%23d62020&days=4&max=500&title=Conso+kWh"></iframe>
   </div>
@@ -333,22 +341,25 @@ function majThermo(id, v) {
 // ---------------- Décodage des champs « compressés » (chaînes, sans erreur d'arrondi)
 //  champ 6 : puissance maison (W) + % cuve sur 3 décimales      (ex. 1234.075 -> 1234 W, cuve 75 %)
 //  champ 7 : puissance cumulus (W) + % batterie sur 3 décimales (ex. 800.062  -> 800 W, batterie 62 %)
-//  champ 8 : kWh réseau . bits (1 chiffre) centièmes (2 chiffres)   ex. 12.534 -> 12,34 kWh, bits 5
-//            bits : 1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine
+//  champ 8 : kWh réseau . bits . centièmes (2 chiffres)
+//            ex. 12.0534 -> 12,34 kWh, bits 05  |  ancien format 12.534 (bits sur 1 chiffre) toujours accepté
+//            bits : 1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
+//                   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables, 64 = recharge VE
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
-function kWhDe(s) {
-  s = String(s); var n = entDe(s), i = s.indexOf("."); if (i < 0) return n;
-  var c = parseInt((s.substring(i + 2) + "00").substring(0, 2), 10);
-  return n + (isNaN(c) ? 0 : c / 100);
+function f8(s) {
+  s = String(s); var i = s.indexOf(".");
+  if (i < 0) return { kwh: entDe(s), bits: -1, large: false };
+  var d = s.substring(i + 1).replace(/\D/g, "");
+  if (d.length < 3) return { kwh: parseFloat(s) || 0, bits: -1, large: false };   // pas de bits dans cette trame
+  var c = parseInt(d.slice(-2), 10), b = parseInt(d.slice(0, -2), 10);
+  return { kwh: entDe(s) + (isNaN(c) ? 0 : c / 100), bits: isNaN(b) ? 0 : b, large: d.length >= 5 };
 }
+function kWhDe(s) { return f8(s).kwh; }
+function bitsDe(s) { return f8(s).bits; }
 function pctDe(s) {
   s = String(s); var i = s.indexOf("."); if (i < 0) return NaN;
   var p = parseInt((s.substring(i + 1) + "000").substring(0, 3), 10);
   return (p >= 0 && p <= 100) ? p : NaN;
-}
-function bitsDe(s) {
-  s = String(s); var i = s.indexOf("."); if (i < 0) return -1;        // ancien format : pas de bits
-  var c = parseInt(s.charAt(i + 1), 10); return isNaN(c) ? 0 : c;
 }
 
 // ---------------- Niveaux batterie / cuve (jauges verticales) + min/max batterie
@@ -461,6 +472,19 @@ function chargerConso() {
   }).catch(function (e) { console.warn("Historique KO :", e); setText("histoErr", "Consommation : " + e.message); });
 }
 
+// ---------------- Garage : lu dans les bits du champ 8 (voir BitsEtats() dans le .ino)
+//   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
+//   64 = recharge VE en cours (n'existe que si l'ESP32 envoie les bits sur 3 chiffres)
+function porte(id, ouvert, ok) {
+  setText("s_" + id, !ok ? "--" : (ouvert ? "OUVERTE" : "Fermée")); setCls("c_" + id, "chip" + (ok && ouvert ? " ouv" : ""));
+}
+function majGarage(bits, large) {
+  var ok = bits >= 0 && !(bits & 32);
+  porte("spring", ok && !!(bits & 8), ok); porte("tesla", ok && !!(bits & 16), ok);
+  var ve = bits >= 0 && large;   // sans bit VE dans la trame : état inconnu
+  setText("s_ve", !ve ? "--" : ((bits & 64) ? "En charge" : "Arrêt")); setCls("c_ve", "chip" + (ve && (bits & 64) ? " on" : ""));
+}
+
 function etat(id, on) { setText("s_" + id, on === null ? "--" : (on ? "ON" : "OFF")); setCls("c_" + id, "chip" + (on ? " on" : "")); }
 
 function rafraichir() {
@@ -492,6 +516,7 @@ function rafraichir() {
       setText("hBalSub", (cumulusOn || cuisineOn) ? "en chauffe" : "arrêt");
       setCls("tBal", "t " + ((cumulusOn || cuisineOn) ? "good" : ""));
       etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); chaufSalon(pCh);
+      majGarage(bits, f8(d.field8).large);
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
       var cv = pTot > 0 ? Math.min(100, Math.round(pSol * 100 / pTot)) : 0;
