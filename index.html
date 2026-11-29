@@ -60,6 +60,19 @@ h2{margin:4px 4px 0;font-size:.75rem;letter-spacing:.08em;text-transform:upperca
 .rep.mx{bottom:calc(var(--mx)*1%);border-color:var(--cmx,#dc2626)}
 .rep.mn{bottom:calc(var(--mn)*1%);border-color:var(--cmn,#2563eb)}
 @media (prefers-color-scheme:dark){.tube{background:repeating-linear-gradient(to top,#334155 0 1px,#1e293b 1px 12px)}.bulbe{border-color:#475569}}
+/* Batterie : corps + borne +, 6 cellules (même hauteur totale qu'un thermomètre = 152px) */
+.thermo.bat .bulbe,.thermo.cuve .bulbe{display:none}
+.thermo.bat .tube,.thermo.cuve .tube{margin-top:8px;height:144px;border-bottom:3px solid #cbd5e1}
+.thermo.bat .tube{width:40px;border-radius:7px;background:repeating-linear-gradient(to top,transparent 0 21px,#cbd5e1 21px 23px),#f8fafc}
+.thermo.bat .tube::before{content:"";position:absolute;left:50%;top:-11px;width:16px;height:8px;margin-left:-8px;background:#cbd5e1;border-radius:3px 3px 0 0}
+.thermo.bat .tube::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:28px;margin:-14px 0 0 -8px;background:rgba(15,23,42,.30);clip-path:polygon(62% 0,0 56%,44% 56%,34% 100%,100% 40%,56% 40%);z-index:1;pointer-events:none}
+.thermo.bat .merc{left:0;right:0;border-radius:0 0 4px 4px;background:repeating-linear-gradient(to top,transparent 0 21px,rgba(255,255,255,.65) 21px 23px),var(--col)}
+/* Cuve à eau : citerne cylindrique nervurée, bouchon, robinet, niveau d'eau */
+.thermo.cuve .tube{width:44px;border-radius:10px 10px 6px 6px;background:repeating-linear-gradient(to top,transparent 0 24px,#cbd5e1 24px 26px),#f1f5f9}
+.thermo.cuve .tube::before{content:"";position:absolute;left:50%;top:-9px;width:20px;height:6px;margin-left:-10px;background:#94a3b8;border-radius:3px 3px 0 0}
+.thermo.cuve .tube::after{content:"";position:absolute;right:-11px;bottom:10px;width:9px;height:7px;background:#94a3b8;border-radius:0 3px 3px 0}
+.thermo.cuve .merc{left:0;right:0;border-radius:0 0 3px 3px;background:repeating-linear-gradient(to top,transparent 0 24px,rgba(255,255,255,.45) 24px 26px),linear-gradient(to top,var(--col),color-mix(in srgb,var(--col) 75%,#fff))}
+@media (prefers-color-scheme:dark){.thermo.bat .tube{background:repeating-linear-gradient(to top,transparent 0 21px,#475569 21px 23px),#1e293b}.thermo.cuve .tube{background:repeating-linear-gradient(to top,transparent 0 24px,#475569 24px 26px),#1e293b}}
 .niv{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .niv label{display:flex;justify-content:space-between;font-size:.82rem;font-weight:600;margin-bottom:4px}
 .niv a{color:inherit;text-decoration:none}
@@ -192,8 +205,8 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoExt"><b>🌤️<br>Extérieur</b><span class="val" id="valExt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmExt">&nbsp;</small></div>
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
-    <div class="thermo" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
-    <div class="thermo" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
+    <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
+    <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
 
   <h2>💰 Aujourd'hui</h2>
