@@ -213,7 +213,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoExt"><b>🌤️<br>Extérieur</b><span class="val" id="valExt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmExt">&nbsp;</small></div>
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
-    <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small></div>
+    <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small></div>
     <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
     <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
@@ -319,7 +319,7 @@ function spark(k, v) { var a = hist[k]; a.push(v); if (a.length > 90) a.shift();
 var echelles = { Ext: [-10, 40], Piscine: [0, 40], Ballon: [20, 70], Int: [10, 30] };
 var seuils = { Ext: [10, 25], Piscine: [24, 28], Ballon: [40, 55], Int: [18, 23] };
 var PLAUSIBLE = { Ext: [-30, 50], Piscine: [-5, 45], Ballon: [15, 80] };   // hors plage = capteur absent / erreur : ignoré
-var mm = { Ext: null, Piscine: null, Ballon: null };
+var mm = { Ext: null, Piscine: null, Ballon: null, Int: null };
 function couleurTemp(id, v) { var s = seuils[id]; return v < s[0] ? "#2563eb" : (v < s[1] ? "#f59e0b" : "#dc2626"); }
 function posTemp(id, v) { var e = echelles[id]; return Math.max(0, Math.min(100, (v - e[0]) / (e[1] - e[0]) * 100)); }
 function majRepere(id) {
@@ -334,6 +334,7 @@ function majInterieur(v) {
   var ok = !isNaN(v), el = $("thermoInt");
   el.style.setProperty("--p", ok ? posTemp("Int", v) : 0); el.style.setProperty("--col", ok ? couleurTemp("Int", v) : "#94a3b8");
   $("valInt").textContent = ok ? v.toFixed(1) + "°" : "--";
+  var m = mm.Int; if (ok && m) { if (v < m.mn) m.mn = v; if (v > m.mx) m.mx = v; majRepere("Int"); }
 }
 function majThermo(id, v) {
   if (isNaN(v) || v <= PLAUSIBLE[id][0] || v >= PLAUSIBLE[id][1]) return;
@@ -390,16 +391,16 @@ function majMMBat() {
 }
 // Min / max sur 24 h : mesures brutes ThingSpeak (une requête pour températures + batterie, gardée 30 min)
 function appliquerMM(r) {
-  ["Ext", "Piscine", "Ballon"].forEach(function (id) { if (r[id]) { mm[id] = { mn: r[id].mn, mx: r[id].mx }; majRepere(id); } });
+  ["Ext", "Piscine", "Ballon", "Int"].forEach(function (id) { if (r[id]) { mm[id] = { mn: r[id].mn, mx: r[id].mx }; majRepere(id); } });
   if (r.Bat) { batMM = { mn: r.Bat.mn, mx: r.Bat.mx }; majMMBat(); }
 }
 function chargerMM24h() {
-  var cle = "nataMM24h", now = Date.now();
+  var cle = "nataMM24h2", now = Date.now();
   try {
     var c = JSON.parse(localStorage.getItem(cle) || "null");
     if (c && now - c.t < 1800000) { appliquerMM(c.r); return; }
   } catch (e) {}
-  fetch(tsUrl("/feeds.json", "days=1&results=8000"), { cache: "no-store" })
+  fetch(tsUrl("/feeds.json", "days=1&results=8000&status=true"), { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function (j) {
       var r = {}, champs = [["Ext", "field1"], ["Piscine", "field2"], ["Ballon", "field3"]];
@@ -410,6 +411,8 @@ function chargerMM24h() {
           if (!isNaN(v) && v > pl[0] && v < pl[1]) maj(p[0], v);
         });
         var b = pctDe(f.field7); if (!isNaN(b)) maj("Bat", b);
+        var ti = parseFloat(String(f.status || "").split(";")[1]);   // température intérieure : 2e valeur du champ « status »
+        if (ti > -10 && ti < 50) maj("Int", ti);
       });
       appliquerMM(r);
       try { localStorage.setItem(cle, JSON.stringify({ t: now, r: r })); } catch (e) {}
