@@ -50,7 +50,7 @@ h2{margin:4px 4px 0;font-size:.75rem;letter-spacing:.08em;text-transform:upperca
 .chip.on{--k:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--c))}
 .chip.ouv{--k:#d97706;border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 16%,var(--c))}
 .thermos{display:flex;justify-content:space-around;gap:2px}
-.thermo{display:flex;flex-direction:column;align-items:center;width:19%;max-width:84px;--p:0;--col:#2563eb;--mn:0;--mx:0}
+.thermo{display:flex;flex-direction:column;align-items:center;width:16%;max-width:84px;--p:0;--col:#2563eb;--mn:0;--mx:0}
 .thermo>b{font-size:.68rem;text-align:center;line-height:1.2;white-space:nowrap}
 .thermo .val{font-size:1.05rem;font-weight:700;color:var(--col);margin:2px 0 6px;transition:color .8s}
 .tube{position:relative;width:22px;height:120px;border:3px solid #cbd5e1;border-bottom:0;border-radius:13px 13px 0 0;background:repeating-linear-gradient(to top,#e2e8f0 0 1px,#f8fafc 1px 12px)}
@@ -213,6 +213,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoExt"><b>🌤️<br>Extérieur</b><span class="val" id="valExt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmExt">&nbsp;</small></div>
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
+    <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small></div>
     <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
     <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
@@ -281,7 +282,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
 var CHANNEL_ID = "1922173";
 var TS_KEY = "";   // Canal privé : mettez ici votre clé de LECTURE (Read API Key)
 function tsUrl(chemin, params) { return "https://api.thingspeak.com/channels/" + CHANNEL_ID + chemin + "?" + params + (TS_KEY ? "&api_key=" + TS_KEY : ""); }
-var TS_LAST  = tsUrl("/feeds/last.json", "results=1");
+var TS_LAST  = tsUrl("/feeds/last.json", "results=1&status=true");
 var TS_HISTO = tsUrl("/feeds.json", "results=300");                  // ~100 min (un point toutes les 20 s)
 var TS_TEMP  = tsUrl("/feeds.json", "days=2&average=60&round=1");    // moyenne horaire sur 2 jours
 var TarifHC = 0.132, TarifHP = 0.1752;   // ajustés selon la couleur Tempo
@@ -302,7 +303,7 @@ function go(n) {
 }
 
 // ---------------- État partagé
-var S = { sol: 0, tot: 0, res: 0, bal: 0, ch: 0, ext: NaN, pisc: NaN, ball: NaN, batPct: NaN, cuve: NaN, t: 0, age: 0 };
+var S = { sol: 0, tot: 0, res: 0, bal: 0, ch: 0, ext: NaN, pisc: NaN, ball: NaN, batPct: NaN, cuve: NaN, t: 0, age: 0, volt: NaN };
 
 // ---------------- Mini-courbes
 var hist = { Sol: [], Tot: [], Res: [], Bal: [] };
@@ -315,8 +316,8 @@ function dessineSpark(k) {
 function spark(k, v) { var a = hist[k]; a.push(v); if (a.length > 90) a.shift(); dessineSpark(k); }
 
 // ---------------- Thermomètres
-var echelles = { Ext: [-10, 40], Piscine: [0, 40], Ballon: [20, 70] };
-var seuils = { Ext: [10, 25], Piscine: [24, 28], Ballon: [40, 55] };
+var echelles = { Ext: [-10, 40], Piscine: [0, 40], Ballon: [20, 70], Int: [10, 30] };
+var seuils = { Ext: [10, 25], Piscine: [24, 28], Ballon: [40, 55], Int: [18, 23] };
 var PLAUSIBLE = { Ext: [-30, 50], Piscine: [-5, 45], Ballon: [15, 80] };   // hors plage = capteur absent / erreur : ignoré
 var mm = { Ext: null, Piscine: null, Ballon: null };
 function couleurTemp(id, v) { var s = seuils[id]; return v < s[0] ? "#2563eb" : (v < s[1] ? "#f59e0b" : "#dc2626"); }
@@ -327,6 +328,12 @@ function majRepere(id) {
   el.style.setProperty("--mn", posTemp(id, m.mn)); el.style.setProperty("--mx", posTemp(id, m.mx));
   el.style.setProperty("--cmn", couleurTemp(id, m.mn)); el.style.setProperty("--cmx", couleurTemp(id, m.mx));
   $("mm" + id).innerHTML = '24 h<br><span style="color:' + couleurTemp(id, m.mx) + '">▲ ' + m.mx.toFixed(1) + '°</span> <span style="color:' + couleurTemp(id, m.mn) + '">▼ ' + m.mn.toFixed(1) + '°</span>';
+}
+// Température intérieure (thermostat Tuya) : pas d'historique min/max
+function majInterieur(v) {
+  var ok = !isNaN(v), el = $("thermoInt");
+  el.style.setProperty("--p", ok ? posTemp("Int", v) : 0); el.style.setProperty("--col", ok ? couleurTemp("Int", v) : "#94a3b8");
+  $("valInt").textContent = ok ? v.toFixed(1) + "°" : "--";
 }
 function majThermo(id, v) {
   if (isNaN(v) || v <= PLAUSIBLE[id][0] || v >= PLAUSIBLE[id][1]) return;
@@ -344,7 +351,7 @@ function majThermo(id, v) {
 //  champ 8 : kWh réseau . bits . centièmes (2 chiffres)
 //            ex. 12.0534 -> 12,34 kWh, bits 05  |  ancien format 12.534 (bits sur 1 chiffre) toujours accepté
 //            bits : 1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
-//                   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables, 64 = recharge VE
+//                   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables, 64 = recharge VE, 128 = recharge VE non fiable
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
 function f8(s) {
   s = String(s); var i = s.indexOf(".");
@@ -474,14 +481,14 @@ function chargerConso() {
 
 // ---------------- Garage : lu dans les bits du champ 8 (voir BitsEtats() dans le .ino)
 //   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
-//   64 = recharge VE en cours (n'existe que si l'ESP32 envoie les bits sur 3 chiffres)
+//   64 = recharge VE en cours, 128 = recharge VE non fiable (n'existent que si l'ESP32 envoie les bits sur 3 chiffres)
 function porte(id, ouvert, ok) {
   setText("s_" + id, !ok ? "--" : (ouvert ? "OUVERTE" : "Fermée")); setCls("c_" + id, "chip" + (ok && ouvert ? " ouv" : ""));
 }
 function majGarage(bits, large) {
   var ok = bits >= 0 && !(bits & 32);
   porte("spring", ok && !!(bits & 8), ok); porte("tesla", ok && !!(bits & 16), ok);
-  var ve = bits >= 0 && large;   // sans bit VE dans la trame : état inconnu
+  var ve = bits >= 0 && large && !(bits & 128);   // sans bit VE dans la trame ou module hors ligne : état inconnu
   setText("s_ve", !ve ? "--" : ((bits & 64) ? "En charge" : "Arrêt")); setCls("c_ve", "chip" + (ve && (bits & 64) ? " on" : ""));
 }
 
@@ -504,7 +511,11 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W"); setText("hBal", Math.round(pBal) + " W");
-      setText("hResSub", pRes > 0 ? "soutirage depuis le réseau" : "injection / aucun soutirage");
+      // champ « status » ThingSpeak : "tension secteur ; température intérieure" (envoyé par l'ESP32)
+      var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
+      S.volt = (v > 200 && v < 260) ? v : NaN;
+      majInterieur((ti > -10 && ti < 50) ? ti : NaN);
+      setText("hResSub", isNaN(S.volt) ? (pRes > 0 ? "soutirage depuis le réseau" : "injection / aucun soutirage") : (pRes > 0 ? "soutirage" : "injection") + " · " + Math.round(S.volt) + " V");
       setCls("tRes", "t " + (pRes > 0 ? "bad" : "good"));
       // États déduits des puissances (même logique que l'ancienne page GitHub)
       var cod = bits >= 0;   // bits reçus (nouveau format) sinon déduction depuis la puissance
