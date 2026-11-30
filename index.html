@@ -201,11 +201,12 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="chip" id="c_salon"><span class="l" id="lblSalon">🛋️ Chauf. salon</span><b id="s_salon">--</b></div>
   </div>
 
-  <h2>🚗 Garage</h2>
-  <div class="chips">
+  <h2>🚗 Garage et courrier</h2>
+  <div class="chips c4">
     <div class="chip" id="c_ve"><span class="l">🚗 Recharge VE</span><b id="s_ve">--</b><small id="m_ve">&nbsp;</small></div>
     <div class="chip" id="c_spring"><span class="l">🚪 Spring</span><b id="s_spring">--</b><small>&nbsp;</small></div>
     <div class="chip" id="c_tesla"><span class="l">🚪 Tesla</span><b id="s_tesla">--</b><small>&nbsp;</small></div>
+    <div class="chip" id="c_cour"><span class="l">📬 Courrier</span><b id="s_cour">--</b><small id="m_cour">&nbsp;</small></div>
   </div>
 
   <h2>🌡️ Températures (min / max 24 h) et niveaux</h2>
@@ -514,9 +515,13 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W"); setText("hBal", Math.round(pBal) + " W");
-      // champ « status » ThingSpeak : "tension secteur ; température intérieure" (envoyé par l'ESP32)
+      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier" (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
       S.volt = (v > 200 && v < 260) ? v : NaN;
+      var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
+      setText("s_cour", cr === null ? "--" : (cr === "" ? "Rien" : "Reçu"));
+      setText("m_cour", /^\d{1,2}:\d{2}$/.test(cr || "") ? "à " + cr : "\u00a0");
+      setCls("c_cour", "chip" + (cr ? " on" : ""));
       majInterieur((ti > -10 && ti < 50) ? ti : NaN);
       setText("hResSub", isNaN(S.volt) ? (pRes > 0 ? "soutirage depuis le réseau" : "injection / aucun soutirage") : (pRes > 0 ? "soutirage" : "injection") + " · " + Math.round(S.volt) + " V");
       setCls("tRes", "t " + (pRes > 0 ? "bad" : "good"));
