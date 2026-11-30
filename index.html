@@ -419,9 +419,9 @@ function majSaison() {
   setText("lblCh", ete ? "❄️ Clim : " : "♨️ Chauffage : ");
   setText("lblBarCh", ete ? "❄️ Clim" : "♨️ Chauffage");
 }
-// Tuile salon : pompe à chaleur NON pilotée par l'ESP -> cadre vert quand elle consomme (> 50 W)
+// Tuile salon : pompe à chaleur NON pilotée par l'ESP -> cadre vert quand elle consomme (> 100 W)
 function chaufSalon(w) {
-  var on = w > 50;
+  var on = w > 100;
   setText("s_salon", on ? Math.round(w) + " W" : "OFF");
   setCls("c_salon", "chip" + (on ? " on" : ""));
   setText("m_salon", on ? (saisonEte() ? "climatise" : "chauffe") : "arrêt");
