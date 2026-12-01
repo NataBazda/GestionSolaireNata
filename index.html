@@ -353,7 +353,7 @@ function majThermo(id, v) {
 //  champ 8 : kWh réseau . bits . centièmes (2 chiffres)
 //            ex. 12.0534 -> 12,34 kWh, bits 05  |  ancien format 12.534 (bits sur 1 chiffre) toujours accepté
 //            bits : 1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
-//                   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables, 64 = recharge VE, 128 = recharge VE non fiable
+//                   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
 function f8(s) {
   s = String(s); var i = s.indexOf(".");
@@ -485,15 +485,15 @@ function chargerConso() {
 
 // ---------------- Garage : lu dans les bits du champ 8 (voir BitsEtats() dans le .ino)
 //   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
-//   64 = recharge VE en cours, 128 = recharge VE non fiable (n'existent que si l'ESP32 envoie les bits sur 3 chiffres)
+//   La recharge VE n'est pas dans les bits : elle est lue dans le champ « status »
 function porte(id, ouvert, ok) {
   setText("s_" + id, !ok ? "--" : (ouvert ? "OUVERTE" : "Fermée")); setCls("c_" + id, "chip" + (ok && ouvert ? " ouv" : ""));
 }
-function majGarage(bits, large) {
+function majGarage(bits, ve) {   // ve : recharge VE lue dans le status (0 = OFF, 1 = prise ON, > 100 = en charge, valeur = puissance en W, null = inconnu)
   var ok = bits >= 0 && !(bits & 32);
   porte("spring", ok && !!(bits & 8), ok); porte("tesla", ok && !!(bits & 16), ok);
-  var ve = bits >= 0 && large && !(bits & 128);   // sans bit VE dans la trame ou module hors ligne : état inconnu
-  setText("s_ve", !ve ? "--" : ((bits & 64) ? "En charge" : "Arrêt")); setCls("c_ve", "chip" + (ve && (bits & 64) ? " on" : ""));
+  setText("s_ve", ve === null ? "--" : (ve > 1 ? (ve >= 1000 ? (ve / 1000).toFixed(1) + " kW" : Math.round(ve) + " W") : (ve === 1 ? "En veille" : "OFF")));
+  setCls("c_ve", "chip" + (ve >= 1 ? " on" : ""));   // vert dès que la prise est ON (charge ou veille)
 }
 
 function etat(id, on) { setText("s_" + id, on === null ? "--" : (on ? "ON" : "OFF")); setCls("c_" + id, "chip" + (on ? " on" : "")); }
@@ -515,7 +515,7 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W"); setText("hBal", Math.round(pBal) + " W");
-      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier" (envoyé par l'ESP32)
+      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W)" (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
       S.volt = (v > 200 && v < 260) ? v : NaN;
       var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
@@ -535,7 +535,7 @@ function rafraichir() {
       setText("hBalSub", (cumulusOn || cuisineOn) ? "en chauffe" : "arrêt");
       setCls("tBal", "t " + ((cumulusOn || cuisineOn) ? "good" : ""));
       etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); chaufSalon(pCh);
-      majGarage(bits, f8(d.field8).large);
+      majGarage(bits, st.length >= 4 && /^\d{1,5}$/.test(st[3]) ? parseInt(st[3], 10) : null);
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
       var cv = pTot > 0 ? Math.min(100, Math.round(pSol * 100 / pTot)) : 0;
