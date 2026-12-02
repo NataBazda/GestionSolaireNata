@@ -539,6 +539,7 @@ function rafraichir() {
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
       var cv = pTot > 0 ? Math.min(100, Math.round(pSol * 100 / pTot)) : 0;
+      if (pSol == 0 && pRes < 10) cv = 100;
       setText("cvPct", cv + " %"); $("cvBar").style.width = cv + "%";
       var tarif = (heure >= 6 && heure < 22) ? TarifHP : TarifHC;
       setText("PrixparheureVal", (Math.max(0, pRes) * tarif / 1000).toFixed(2) + " €/h");
