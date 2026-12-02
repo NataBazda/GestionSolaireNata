@@ -214,7 +214,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoExt"><b>🌤️<br>Extérieur</b><span class="val" id="valExt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmExt">&nbsp;</small></div>
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
-    <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small></div>
+    <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small><small id="humInt">&nbsp;</small></div>
     <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
     <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
@@ -330,11 +330,12 @@ function majRepere(id) {
   el.style.setProperty("--cmn", couleurTemp(id, m.mn)); el.style.setProperty("--cmx", couleurTemp(id, m.mx));
   $("mm" + id).innerHTML = '24 h<br><span style="color:' + couleurTemp(id, m.mx) + '">▲ ' + m.mx.toFixed(1) + '°</span> <span style="color:' + couleurTemp(id, m.mn) + '">▼ ' + m.mn.toFixed(1) + '°</span>';
 }
-// Température intérieure (thermostat Tuya) : pas d'historique min/max
-function majInterieur(v) {
+// Température et humidité intérieures (capteur 192.168.1.22, via le status ThingSpeak)
+function majInterieur(v, h) {
   var ok = !isNaN(v), el = $("thermoInt");
   el.style.setProperty("--p", ok ? posTemp("Int", v) : 0); el.style.setProperty("--col", ok ? couleurTemp("Int", v) : "#94a3b8");
   $("valInt").textContent = ok ? v.toFixed(1) + "°" : "--";
+  $("humInt").textContent = isNaN(h) ? "\u00a0" : "💧 " + Math.round(h) + " %";
   var m = mm.Int; if (ok && m) { if (v < m.mn) m.mn = v; if (v > m.mx) m.mx = v; majRepere("Int"); }
 }
 function majThermo(id, v) {
@@ -515,14 +516,15 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W"); setText("hBal", Math.round(pBal) + " W");
-      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W)" (envoyé par l'ESP32)
+      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W) ; humidité intérieure" (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
       S.volt = (v > 200 && v < 260) ? v : NaN;
       var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
       setText("s_cour", cr === null ? "--" : (cr === "" ? "Rien" : "Reçu"));
       setText("m_cour", /^\d{1,2}:\d{2}$/.test(cr || "") ? "à " + cr : "\u00a0");
       setCls("c_cour", "chip" + (cr ? " on" : ""));
-      majInterieur((ti > -10 && ti < 50) ? ti : NaN);
+      var hi = parseFloat(st[4]);   // 5e valeur : humidité intérieure
+      majInterieur((ti > -10 && ti < 50) ? ti : NaN, (hi >= 0 && hi <= 100) ? hi : NaN);
       setText("hResSub", isNaN(S.volt) ? (pRes > 0 ? "soutirage depuis le réseau" : "injection / aucun soutirage") : (pRes > 0 ? "soutirage" : "injection") + " · " + Math.round(S.volt) + " V");
       setCls("tRes", "t " + (pRes > 0 ? "bad" : "good"));
       // États déduits des puissances (même logique que l'ancienne page GitHub)
@@ -539,7 +541,7 @@ function rafraichir() {
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
       var cv = pTot > 0 ? Math.min(100, Math.round(pSol * 100 / pTot)) : 0;
-	  if (pSol == 0 && pRes < 10) cv = 100;
+	  if (pSol == 0 && pRes < 50) cv = 100;
       setText("cvPct", cv + " %"); $("cvBar").style.width = cv + "%";
       var tarif = (heure >= 6 && heure < 22) ? TarifHP : TarifHC;
       setText("PrixparheureVal", (Math.max(0, pRes) * tarif / 1000).toFixed(2) + " €/h");
