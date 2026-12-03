@@ -215,7 +215,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
     <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small><small id="humInt">&nbsp;</small></div>
-    <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="pwBat">&nbsp;</small><small id="mmBat">&nbsp;</small></div>
+    <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
     <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
 
@@ -489,16 +489,6 @@ function chargerConso() {
   }).catch(function (e) { console.warn("Historique KO :", e); setText("histoErr", "Consommation : " + e.message); });
 }
 
-// ---------------- Puissance batterie affichée sous la jauge (+ charge, - décharge ; null = inconnue)
-function majPwBat(p) {
-  var e = $("pwBat"); if (!e) return;
-  if (p === null) { e.style.color = ""; e.innerHTML = "&nbsp;"; return; }
-  var a = Math.abs(p);
-  if (a < 10) { e.style.color = ""; e.innerHTML = "repos<br>0 W"; return; }
-  e.style.color = p > 0 ? "#16a34a" : "#dc2626";   // vert = charge, rouge = décharge (comme htmlClaude.h)
-  e.innerHTML = (p > 0 ? "⬆ charge" : "⬇ décharge") + "<br>" + a + " W";
-}
-
 // ---------------- Garage : lu dans les bits d'état du « status » (voir BitsEtats() dans le .ino)
 //   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
 //   La recharge VE n'est pas dans les bits : elle est lue dans le champ « status »
@@ -535,7 +525,6 @@ function rafraichir() {
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
       if (st.length >= 6 && /^[0-9A-Fa-f]{1,3}$/.test(st[5])) bits = parseInt(st[5], 16);   // 6e valeur : bits d'état en hexadécimal (sinon : ancien format dans le champ 8)
       var pBat = (st.length >= 7 && /^-?\d{1,5}$/.test(st[6])) ? parseInt(st[6], 10) : null;   // 7e valeur : puissance batterie (W, + charge / - décharge), null = inconnue
-      majPwBat(pBat);
       S.volt = (v > 200 && v < 260) ? v : NaN;
       var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
       setText("s_cour", cr === null ? "--" : (cr === "" ? "Rien" : "Reçu"));
