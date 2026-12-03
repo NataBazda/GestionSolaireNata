@@ -351,10 +351,11 @@ function majThermo(id, v) {
 // ---------------- Décodage des champs « compressés » (chaînes, sans erreur d'arrondi)
 //  champ 6 : puissance maison (W) + % cuve sur 3 décimales      (ex. 1234.075 -> 1234 W, cuve 75 %)
 //  champ 7 : puissance cumulus (W) + % batterie sur 3 décimales (ex. 800.062  -> 800 W, batterie 62 %)
-//  champ 8 : kWh réseau . bits . centièmes (2 chiffres)
-//            ex. 12.0534 -> 12,34 kWh, bits 05  |  ancien format 12.534 (bits sur 1 chiffre) toujours accepté
-//            bits : 1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
-//                   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
+//  champ 8 : kWh réseau, simple nombre à 2 décimales (ex. 12.34)
+//            anciens formats toujours acceptés : 12.0534 (bits dans les décimales) et 12.534
+//  bits d'état : 6e valeur du champ « status », en hexadécimal sur 3 chiffres (ex. "00D")
+//            1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
+//            8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
 function f8(s) {
   s = String(s); var i = s.indexOf(".");
@@ -484,7 +485,7 @@ function chargerConso() {
   }).catch(function (e) { console.warn("Historique KO :", e); setText("histoErr", "Consommation : " + e.message); });
 }
 
-// ---------------- Garage : lu dans les bits du champ 8 (voir BitsEtats() dans le .ino)
+// ---------------- Garage : lu dans les bits d'état du « status » (voir BitsEtats() dans le .ino)
 //   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
 //   La recharge VE n'est pas dans les bits : elle est lue dans le champ « status »
 function porte(id, ouvert, ok) {
@@ -516,8 +517,9 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W"); setText("hBal", Math.round(pBal) + " W");
-      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W) ; humidité intérieure" (envoyé par l'ESP32)
+      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W) ; humidité intérieure ; bits d'état (hexa)" (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
+      if (st.length >= 6 && /^[0-9A-Fa-f]{1,3}$/.test(st[5])) bits = parseInt(st[5], 16);   // 6e valeur : bits d'état en hexadécimal (sinon : ancien format dans le champ 8)
       S.volt = (v > 200 && v < 260) ? v : NaN;
       var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
       setText("s_cour", cr === null ? "--" : (cr === "" ? "Rien" : "Reçu"));
