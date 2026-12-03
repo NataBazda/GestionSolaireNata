@@ -392,7 +392,7 @@ function majMMBat() {
   var el = $("thermoBat");
   el.style.setProperty("--mn", mn); el.style.setProperty("--mx", mx);
   el.style.setProperty("--cmn", colBat(mn)); el.style.setProperty("--cmx", colBat(mx));
-  $("mmBat").innerHTML = '24 h<br><span style="color:' + colBat(mx) + '">▲ ' + Math.round(mx) + '%</span><br><span style="color:' + colBat(mn) + '">▼ ' + Math.round(mn) + '%</span>';
+  $("mmBat").innerHTML = '24 h<br><span style="color:' + colBat(mx) + '">▲ ' + Math.round(mx) + '%</span> <span style="color:' + colBat(mn) + '">▼ ' + Math.round(mn) + '%</span>';
 }
 // Min / max sur 24 h : mesures brutes ThingSpeak (une requête pour températures + batterie, gardée 30 min)
 function appliquerMM(r) {
