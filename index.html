@@ -215,7 +215,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
     <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small><small id="humInt">&nbsp;</small></div>
-    <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
+    <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="pwBat">&nbsp;</small><small id="mmBat">&nbsp;</small></div>
     <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
 
@@ -241,6 +241,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="br"><span class="bl">⚡ Réseau</span><div class="bt"><i class="bb" id="bb2"></i><em class="bv" id="bv2"></em></div></div>
     <div class="br"><span class="bl">🚿 Cumulus</span><div class="bt"><i class="bb" id="bb3"></i><em class="bv" id="bv3"></em></div></div>
     <div class="br"><span class="bl" id="lblBarCh">♨️ Chauffage</span><div class="bt"><i class="bb" id="bb4"></i><em class="bv" id="bv4"></em></div></div>
+    <div class="br"><span class="bl">🔋 Batterie</span><div class="bt"><i class="bb" id="bb5"></i><em class="bv" id="bv5"></em></div></div>
     <div class="br"><span></span><div class="bt ax" id="bax"></div></div>
   </div>
   <div class="carte rec">
@@ -356,6 +357,7 @@ function majThermo(id, v) {
 //  bits d'état : 6e valeur du champ « status », en hexadécimal sur 3 chiffres (ex. "00D")
 //            1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
 //            8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
+//  puissance batterie : 7e valeur du champ « status », en W (+ charge, - décharge ; vide = batterie injoignable)
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
 function f8(s) {
   s = String(s); var i = s.indexOf(".");
@@ -485,6 +487,16 @@ function chargerConso() {
   }).catch(function (e) { console.warn("Historique KO :", e); setText("histoErr", "Consommation : " + e.message); });
 }
 
+// ---------------- Puissance batterie affichée sous la jauge (+ charge, - décharge ; null = inconnue)
+function majPwBat(p) {
+  var e = $("pwBat"); if (!e) return;
+  if (p === null) { e.style.color = ""; e.innerHTML = "&nbsp;"; return; }
+  var a = Math.abs(p);
+  if (a < 10) { e.style.color = ""; e.innerHTML = "repos<br>0 W"; return; }
+  e.style.color = p > 0 ? "#2563eb" : "#16a34a";   // bleu = charge, vert = décharge
+  e.innerHTML = (p > 0 ? "⬆ charge" : "⬇ décharge") + "<br>" + a + " W";
+}
+
 // ---------------- Garage : lu dans les bits d'état du « status » (voir BitsEtats() dans le .ino)
 //   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
 //   La recharge VE n'est pas dans les bits : elle est lue dans le champ « status »
@@ -517,9 +529,11 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W"); setText("hBal", Math.round(pBal) + " W");
-      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W) ; humidité intérieure ; bits d'état (hexa)" (envoyé par l'ESP32)
+      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W) ; humidité intérieure ; bits d'état (hexa) ; puissance batterie (W)" (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
       if (st.length >= 6 && /^[0-9A-Fa-f]{1,3}$/.test(st[5])) bits = parseInt(st[5], 16);   // 6e valeur : bits d'état en hexadécimal (sinon : ancien format dans le champ 8)
+      var pBat = (st.length >= 7 && /^-?\d{1,5}$/.test(st[6])) ? parseInt(st[6], 10) : null;   // 7e valeur : puissance batterie (W, + charge / - décharge), null = inconnue
+      majPwBat(pBat);
       S.volt = (v > 200 && v < 260) ? v : NaN;
       var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
       setText("s_cour", cr === null ? "--" : (cr === "" ? "Rien" : "Reçu"));
@@ -542,14 +556,15 @@ function rafraichir() {
       majGarage(bits, st.length >= 4 && /^\d{1,5}$/.test(st[3]) ? parseInt(st[3], 10) : null);
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
-      var cv = pTot > 0 ? Math.min(100, Math.round(pSol * 100 / pTot)) : 0;
-	  if (pSol == 0 && pRes < 50) cv = 100;
+      var cv;   // couverture : (solaire + décharge batterie) / (décharge batterie + consommation réseau)
+      if (pBat !== null) { var dech = Math.max(0, -pBat); cv = Math.min(100, Math.round((pSol + dech) * 100 / (dech + Math.max(1, pTot)))); }
+      else { cv = pTot > 0 ? Math.min(100, Math.round(pSol * 100 / pTot)) : 0; if (pSol == 0 && pRes < 50) cv = 100; }   // batterie inconnue : ancien calcul
       setText("cvPct", cv + " %"); $("cvBar").style.width = cv + "%";
       var tarif = (heure >= 6 && heure < 22) ? TarifHP : TarifHC;
       setText("PrixparheureVal", (Math.max(0, pRes) * tarif / 1000).toFixed(2) + " €/h");
       setText("kWhDiffVal", kWhRes.toFixed(2) + " kWh");
       setText("PrixDiffVal", (kWhRes * tarif).toFixed(2) + " €");
-      majBarres([pSol, pTot, pRes, pBal, pCh].map(Math.round));
+      majBarres([pSol, pTot, pRes, pBal, pCh].map(Math.round).concat([pBat]));   // 6e barre : batterie (null = inconnue)
 
       var id = parseInt(d.entry_id) || 0;
       if (id > lastId) {
@@ -570,13 +585,15 @@ function rafraichir() {
 // ---------------- Graphique des puissances instantanées
 var axeCle = "";
 function majBarres(v) {
-  var maxi = Math.max.apply(null, v.concat(500)), mini = Math.min.apply(null, v);
+  var w = v.map(function (x) { return x === null ? 0 : x; });   // valeur inconnue (null) comptée 0 pour l'échelle
+  var maxi = Math.max.apply(null, w.concat(500)), mini = Math.min.apply(null, w);
   var mx = Math.max(1000, Math.ceil(maxi / 500) * 500), mn = mini < -300 ? Math.floor(mini / 500) * 500 : -300;
   var pc = function (x) { return (x - mn) / (mx - mn) * 100; };
   $("bars").style.setProperty("--z", pc(0) + "%");
-  var coul = ["#f5c518", "#dc2626", v[2] > 0 ? "#dc2626" : "#16a34a", "#dc2626", "#dc2626"];
-  for (var i = 0; i < 5; i++) {
+  var coul = ["#f5c518", "#dc2626", v[2] > 0 ? "#dc2626" : "#16a34a", "#dc2626", "#dc2626", v[5] > 0 ? "#2563eb" : "#16a34a"];   // batterie : bleu = charge, vert = décharge
+  for (var i = 0; i < 6; i++) {
     var b = $("bb" + i), t = $("bv" + i), x = v[i];
+    if (x === null || x === undefined) { b.style.width = "0%"; t.textContent = "--"; t.style.left = "calc(" + pc(0) + "% + 5px)"; t.style.transform = ""; continue; }
     b.style.left = pc(Math.min(0, x)) + "%"; b.style.width = Math.abs(x) / (mx - mn) * 100 + "%"; b.style.background = coul[i];
     t.textContent = x + " W";
     var fin = pc(Math.max(0, x));
