@@ -242,6 +242,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="br"><span class="bl">🚿 Cumulus</span><div class="bt"><i class="bb" id="bb3"></i><em class="bv" id="bv3"></em></div></div>
     <div class="br"><span class="bl" id="lblBarCh">♨️ Chauffage</span><div class="bt"><i class="bb" id="bb4"></i><em class="bv" id="bv4"></em></div></div>
     <div class="br"><span class="bl">🔋 Batterie</span><div class="bt"><i class="bb" id="bb5"></i><em class="bv" id="bv5"></em></div></div>
+    <div class="br"><span class="bl">🚗 Recharge VE</span><div class="bt"><i class="bb" id="bb6"></i><em class="bv" id="bv6"></em></div></div>
     <div class="br"><span></span><div class="bt ax" id="bax"></div></div>
   </div>
   <div class="carte rec">
@@ -545,7 +546,9 @@ function rafraichir() {
       setText("hBatSub", pBat === null ? "\u00a0" : (pBat > 0 ? "en charge" : (pBat < 0 ? "en décharge" : "au repos")) + (isNaN(batt) ? "" : " · " + Math.round(batt) + " %"));
       setCls("tBat", "t " + (pBat > 0 ? "good" : (pBat < 0 ? "bad" : "")));   // vert = charge, rouge = décharge
       etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); chaufSalon(pCh);
-      majGarage(bits, st.length >= 4 && /^\d{1,5}$/.test(st[3]) ? parseInt(st[3], 10) : null);
+      var veSt = (st.length >= 4 && /^\d{1,5}$/.test(st[3])) ? parseInt(st[3], 10) : null;   // 4e valeur : recharge VE (0 = OFF, 1 = ON, > 100 = puissance en W)
+      var pVE = veSt === null ? null : (veSt > 1 ? veSt : 0);                                 // puissance de recharge pour la barre (null = inconnue)
+      majGarage(bits, veSt);
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
       var cv;   // couverture : (solaire + décharge batterie) / (décharge batterie + consommation réseau)
@@ -556,7 +559,7 @@ function rafraichir() {
       setText("PrixparheureVal", (Math.max(0, pRes) * tarif / 1000).toFixed(2) + " €/h");
       setText("kWhDiffVal", kWhRes.toFixed(2) + " kWh");
       setText("PrixDiffVal", (kWhRes * tarif).toFixed(2) + " €");
-      majBarres([pSol, pTot, pRes, pBal, pCh].map(Math.round).concat([pBat]));   // 6e barre : batterie (null = inconnue)
+      majBarres([pSol, pTot, pRes, pBal, pCh].map(Math.round).concat([pBat, pVE]));   // 6e barre : batterie, 7e : recharge VE (null = inconnue)
 
       var id = parseInt(d.entry_id) || 0;
       if (id > lastId) {
@@ -582,8 +585,8 @@ function majBarres(v) {
   var mx = Math.max(1000, Math.ceil(maxi / 500) * 500), mn = mini < -300 ? Math.floor(mini / 500) * 500 : -300;
   var pc = function (x) { return (x - mn) / (mx - mn) * 100; };
   $("bars").style.setProperty("--z", pc(0) + "%");
-  var coul = ["#f5c518", "#dc2626", v[2] > 0 ? "#dc2626" : "#16a34a", "#dc2626", "#dc2626", v[5] < 0 ? "#dc2626" : "#16a34a"];   // batterie : vert = charge, rouge = décharge (comme htmlClaude.h)
-  for (var i = 0; i < 6; i++) {
+  var coul = ["#f5c518", "#dc2626", v[2] > 0 ? "#dc2626" : "#16a34a", "#dc2626", "#dc2626", v[5] < 0 ? "#dc2626" : "#16a34a", "#dc2626"];   // batterie : vert = charge, rouge = décharge ; recharge VE : rouge (consommation)
+  for (var i = 0; i < 7; i++) {
     var b = $("bb" + i), t = $("bv" + i), x = v[i];
     if (x === null || x === undefined) { b.style.width = "0%"; t.textContent = "--"; t.style.left = "calc(" + pc(0) + "% + 5px)"; t.style.transform = ""; continue; }
     b.style.left = pc(Math.min(0, x)) + "%"; b.style.width = Math.abs(x) / (mx - mn) * 100 + "%"; b.style.background = coul[i];
