@@ -216,7 +216,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
     <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small><small id="humInt">&nbsp;</small></div>
     <div class="thermo bat" id="thermoBat"><b onclick="ouvrirZendure()" style="cursor:pointer">🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
-    <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
+    <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="litCuve">&nbsp;</small></div>
   </div>
 
   <h2>💰 Aujourd'hui</h2>
@@ -384,6 +384,11 @@ function majNiveau(id, v, bas, moy, haut) {
   el.style.setProperty("--col", v < bas ? "#dc2626" : (v < moy ? "#f59e0b" : haut));
   $("val" + id).textContent = Math.round(v) + "%";
 }
+var CUVE_LITRES = 6000;   // capacité de la cuve : 100 % = 6000 L, 0 % = 0 L
+function majLitresCuve(v) {
+  var e = $("litCuve"); if (!e || isNaN(v) || v < 0) return;
+  e.textContent = Math.round(Math.max(0, Math.min(100, v)) * CUVE_LITRES / 100).toLocaleString("fr-FR") + " L";
+}
 var batMM = null;
 function colBat(v) { return v < 20 ? "#dc2626" : (v < 50 ? "#f59e0b" : "#16a34a"); }
 function majMMBat() {
@@ -541,7 +546,7 @@ function rafraichir() {
       var cuisineOn = cod ? !!(bits & 2) : ((pBal > 2050) || (pBal > 900 && pBal < 980));
       var pompeOn = cod ? !!(bits & 4) : null;
       if (!isNaN(batt)) { S.batPct = batt; majNiveau("Bat", batt, 20, 50, "#16a34a"); majMMBat(); }
-      if (!isNaN(cuve)) { S.cuve = cuve; majNiveau("Cuve", cuve, 15, 40, "#0ea5e9"); }
+      if (!isNaN(cuve)) { S.cuve = cuve; majNiveau("Cuve", cuve, 15, 40, "#0ea5e9"); majLitresCuve(cuve); }
       setText("hBat", pBat === null ? "-- W" : (pBat > 0 ? "+" : "") + pBat + " W");
       setText("hBatSub", pBat === null ? "\u00a0" : (pBat > 0 ? "en charge" : (pBat < 0 ? "en décharge" : "au repos")) + (isNaN(batt) ? "" : " · " + Math.round(batt) + " %"));
       setCls("tBat", "t " + (pBat > 0 ? "good" : (pBat < 0 ? "bad" : "")));   // vert = charge, rouge = décharge
