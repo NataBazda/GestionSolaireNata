@@ -183,7 +183,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
       <svg class="sp" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline id="spTot" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>
     <div class="t" id="tRes"><small>⚡ Réseau</small><b id="hRes">-- W</b><em id="hResSub">&nbsp;</em>
       <svg class="sp" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline id="spRes" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>
-    <div class="t" id="tBat"><small>🔋 Batterie</small><b id="hBat">-- W</b><em id="hBatSub">&nbsp;</em>
+    <div class="t" id="tBat" onclick="ouvrirZendure()" style="cursor:pointer"><small>🔋 Batterie</small><b id="hBat">-- W</b><em id="hBatSub">&nbsp;</em>
       <svg class="sp" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline id="spBat" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>
   </div>
 
@@ -215,7 +215,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="thermo" id="thermoPiscine"><b>🏊<br>Piscine</b><span class="val" id="valPiscine">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmPiscine">&nbsp;</small></div>
     <div class="thermo" id="thermoBallon"><b>🚿<br>Cumulus</b><span class="val" id="valBallon">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBallon">&nbsp;</small></div>
     <div class="thermo" id="thermoInt"><b>🏠<br>Intérieur</b><span class="val" id="valInt">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmInt">&nbsp;</small><small id="humInt">&nbsp;</small></div>
-    <div class="thermo bat" id="thermoBat"><b>🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
+    <div class="thermo bat" id="thermoBat"><b onclick="ouvrirZendure()" style="cursor:pointer">🔋<br>Batterie</b><span class="val" id="valBat">--</span><div class="tube"><div class="merc"></div><i class="rep mx"></i><i class="rep mn"></i></div><div class="bulbe"></div><small id="mmBat">&nbsp;</small></div>
     <div class="thermo cuve" id="thermoCuve"><b>💧<br>Cuve</b><span class="val" id="valCuve">--</span><div class="tube"><div class="merc"></div></div><div class="bulbe"></div><small id="mmCuve">&nbsp;</small></div>
   </div>
 
@@ -579,6 +579,15 @@ function rafraichir() {
 
 // ---------------- Graphique des puissances instantanées
 var axeCle = "";
+// ---------------- Clic sur « Batterie » : ouvre l'application Zendure (iPhone / iPad uniquement)
+// Passe par le raccourci Apple nommé « Zendure » (app Raccourcis > action « Ouvrir l'app » > Zendure).
+// Si le raccourci porte un autre nom, modifier name=... ci-dessous.
+var ZENDURE_RACCOURCI = "shortcuts://run-shortcut?name=Zendure";
+function ouvrirZendure() {
+  var ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) location.href = ZENDURE_RACCOURCI;
+}
+
 function majBarres(v) {
   var w = v.map(function (x) { return x === null ? 0 : x; });   // valeur inconnue (null) comptée 0 pour l'échelle
   var maxi = Math.max.apply(null, w.concat(500)), mini = Math.min.apply(null, w);
