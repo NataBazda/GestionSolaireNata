@@ -306,7 +306,7 @@ function go(n) {
 }
 
 // ---------------- État partagé
-var S = { sol: 0, tot: 0, res: 0, bal: 0, ch: 0, ext: NaN, pisc: NaN, ball: NaN, batPct: NaN, cuve: NaN, t: 0, age: 0, volt: NaN };
+var S = { sol: 0, tot: 0, res: 0, bal: 0, ch: 0, ext: NaN, pisc: NaN, ball: NaN, batPct: NaN, cuve: NaN, t: 0, age: 0, volt: NaN, source: "" };   // source : "PHP" (relais data.json) ou "ThingSpeak" (secours), pour la mesure affichée
 
 // ---------------- Mini-courbes
 var hist = { Sol: [], Tot: [], Res: [], Bat: [] };
@@ -518,11 +518,13 @@ function lireDerniereMesure() {
     .then(function (d) {
       var age = Date.now() - Date.parse(d.created_at);
       if (!d || isNaN(age) || age > 120000) throw new Error("relais périmé");
+      d._source = "PHP";   // mesure venue du relais Free (data.json)
       return d;
     })
     .catch(function () {
       return fetch(TS_LAST, { cache: "no-store" })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) { d._source = "ThingSpeak"; return d; });   // mesure venue du secours ThingSpeak
     });
 }
 function rafraichir() {
@@ -536,6 +538,7 @@ function rafraichir() {
       var pRes = pTot - pSol, bits = -1;   // bits lus dans le status ci-dessous
       S.sol = pSol; S.tot = pTot; S.res = pRes; S.bal = pBal; S.ch = pCh;
       S.t = Date.parse(d.created_at); S.age = isNaN(S.t) ? 0 : (Date.now() - S.t) / 60000;
+      S.source = d._source || "";   // source de la mesure affichée, montrée sur la première ligne
 
       majThermo("Ext", tE); majThermo("Piscine", tP); majThermo("Ballon", tB);
 
@@ -772,7 +775,7 @@ function startTime() {
   heure = d.getHours();
   var mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   var txt = d.getDate() + " " + mois[d.getMonth()] + " " + heure + ":" + m + ":" + s;
-  if (S.t) { var a = Math.max(0, Math.round((Date.now() - S.t) / 1000)); txt += " · mesure il y a " + (a < 90 ? a + " s" : Math.round(a / 60) + " min"); }
+  if (S.t) { var a = Math.max(0, Math.round((Date.now() - S.t) / 1000)); txt += " · mesure il y a " + (a < 90 ? a + " s" : Math.round(a / 60) + " min"); if (S.source) txt += " · source : " + S.source; }
   setText("time", txt);
   setTimeout(startTime, 1000);
 }
