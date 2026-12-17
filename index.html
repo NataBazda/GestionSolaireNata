@@ -167,7 +167,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
 <body>
 <header class="top">
   <div><b>☀️ Nata</b><span id="time"></span></div>
-  <div class="topr"><span id="dotCo" class="dot" title="Connexion ThingSpeak"></span>
+  <div class="topr"><span id="dotCo" class="dot" title="Connexion aux données"></span>
   <button id="bell" type="button" onclick="go('alertes')" aria-label="Alertes">🔔<i id="nbAl" hidden>0</i></button></div>
 </header>
 
@@ -229,7 +229,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <span><span class="pastille" id="pastilleDem" style="background:#94a3b8"></span>Demain : <span id="tempoDem">—</span></span>
     <span style="color:#dc2626">🔴 <span id="rougeRestant">?</span> rouges restants</span>
   </div>
-  <p class="note" style="margin:0 4px">Page de consultation : données ThingSpeak, mises à jour toutes les 20 s. Pour piloter, utilisez la page locale de l'ESP32.</p>
+  <p class="note" style="margin:0 4px">Page de consultation : données mises à jour toutes les 5 s (relais Free, ThingSpeak en secours et pour l'historique). Pour piloter, utilisez la page locale de l'ESP32.</p>
 </section>
 
 <!-- ===================== HISTORIQUE ===================== -->
@@ -316,7 +316,7 @@ function dessineSpark(k) {
   var pts = a.map(function (y, i) { return (i * 100 / Math.max(1, a.length - 1)).toFixed(1) + "," + (22 - (y - mn) / (mx - mn) * 20).toFixed(1); }).join(" ");
   $("sp" + k).setAttribute("points", pts);
 }
-function spark(k, v) { var a = hist[k]; a.push(v); if (a.length > 90) a.shift(); dessineSpark(k); }
+function spark(k, v) { var a = hist[k]; a.push(v); if (a.length > 360) a.shift(); dessineSpark(k); }
 
 // ---------------- Thermomètres
 var echelles = { Ext: [-10, 40], Piscine: [0, 40], Ballon: [20, 70], Int: [10, 30] };
@@ -350,30 +350,26 @@ function majThermo(id, v) {
   if (m) { if (v < m.mn) m.mn = v; if (v > m.mx) m.mx = v; majRepere(id); }
 }
 
-// ---------------- Décodage des champs « compressés » (chaînes, sans erreur d'arrondi)
-//  champ 6 : puissance maison (W) + % cuve sur 3 décimales      (ex. 1234.075 -> 1234 W, cuve 75 %)
-//  champ 7 : puissance cumulus (W) + % batterie sur 3 décimales (ex. 800.062  -> 800 W, batterie 62 %)
+// ---------------- Décodage des champs ThingSpeak / relais
+//  champ 6 : puissance maison (W), valeur simple (ex. 1234)
+//  champ 7 : puissance cumulus (W), valeur simple (ex. 800)
+//  % cuve et % batterie : 10e et 11e valeurs du champ « status », en clair (vide = inconnu)
 //  champ 8 : kWh réseau, simple nombre à 2 décimales (ex. 12.34)
-//            anciens formats toujours acceptés : 12.0534 (bits dans les décimales) et 12.534
+//  Aucune donnée cachée dans les décimales, et pas de lecture de l'ancien format.
 //  bits d'état : 6e valeur du champ « status », en hexadécimal sur 3 chiffres (ex. "00D")
 //            1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
 //            8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
 //  puissance batterie : 7e valeur du champ « status », en W (+ charge, - décharge ; vide = batterie injoignable)
 //  heure du dernier changement d'état des portes : 8e (Spring) et 9e (Tesla) valeurs du « status », "HH:MM" ou "jj/mm HH:MM"
+//  niveau cuve : 10e valeur du « status » en % ; niveau batterie : 11e valeur en % (vide = inconnu)
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
-function f8(s) {
-  s = String(s); var i = s.indexOf(".");
-  if (i < 0) return { kwh: entDe(s), bits: -1, large: false };
-  var d = s.substring(i + 1).replace(/\D/g, "");
-  if (d.length < 3) return { kwh: parseFloat(s) || 0, bits: -1, large: false };   // pas de bits dans cette trame
-  var c = parseInt(d.slice(-2), 10), b = parseInt(d.slice(0, -2), 10);
-  return { kwh: entDe(s) + (isNaN(c) ? 0 : c / 100), bits: isNaN(b) ? 0 : b, large: d.length >= 5 };
-}
-function kWhDe(s) { return f8(s).kwh; }
-function bitsDe(s) { return f8(s).bits; }
-function pctDe(s) {
-  s = String(s); var i = s.indexOf("."); if (i < 0) return NaN;
-  var p = parseInt((s.substring(i + 1) + "000").substring(0, 3), 10);
+function kWhDe(s) { return parseFloat(s) || 0; }
+// % lu en clair dans le status (st = status découpé, idx 9 = cuve, 10 = batterie).
+// Valeur absente ou vide = inconnu (NaN).
+function pctStatus(st, idx) {
+  var v = st[idx];
+  if (!/^\d{1,3}$/.test(v || "")) return NaN;
+  var p = parseInt(v, 10);
   return (p >= 0 && p <= 100) ? p : NaN;
 }
 
@@ -407,7 +403,7 @@ function appliquerMM(r) {
   if (r.Bat) { batMM = { mn: r.Bat.mn, mx: r.Bat.mx }; majMMBat(); }
 }
 function chargerMM24h() {
-  var cle = "nataMM24h2", now = Date.now();
+  var cle = "nataMM24h3", now = Date.now();
   try {
     var c = JSON.parse(localStorage.getItem(cle) || "null");
     if (c && now - c.t < 1800000) { appliquerMM(c.r); return; }
@@ -422,8 +418,9 @@ function chargerMM24h() {
           var v = parseFloat(f[p[1]]), pl = PLAUSIBLE[p[0]];
           if (!isNaN(v) && v > pl[0] && v < pl[1]) maj(p[0], v);
         });
-        var b = pctDe(f.field7); if (!isNaN(b)) maj("Bat", b);
-        var ti = parseFloat(String(f.status || "").split(";")[1]);   // température intérieure : 2e valeur du champ « status »
+        var stF = String(f.status || "").split(";");
+        var b = pctStatus(stF, 10); if (!isNaN(b)) maj("Bat", b);   // % batterie : 11e valeur du status
+        var ti = parseFloat(stF[1]);   // température intérieure : 2e valeur du champ « status »
         if (ti > -10 && ti < 50) maj("Int", ti);
       });
       appliquerMM(r);
@@ -512,16 +509,31 @@ function majGarage(bits, ve, hSpring, hTesla) {   // ve : recharge VE lue dans l
 
 function etat(id, on) { setText("s_" + id, on === null ? "--" : (on ? "ON" : "OFF")); setCls("c_" + id, "chip" + (on ? " on" : "")); }
 
+// Dernière mesure : d'abord le relais Free (data.json, toutes les 5 s),
+// sinon ThingSpeak en secours (relais absent ou mesure de plus de 2 min).
+var RELAIS_URL = "data.json";
+function lireDerniereMesure() {
+  return fetch(RELAIS_URL + "?t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("relais HTTP " + r.status); return r.json(); })
+    .then(function (d) {
+      var age = Date.now() - Date.parse(d.created_at);
+      if (!d || isNaN(age) || age > 120000) throw new Error("relais périmé");
+      return d;
+    })
+    .catch(function () {
+      return fetch(TS_LAST, { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    });
+}
 function rafraichir() {
   if (document.hidden) return;
-  fetch(TS_LAST, { cache: "no-store" })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+  lireDerniereMesure()
     .then(function (d) {
       echecs = 0;
       var tE = parseFloat(d.field1), tP = parseFloat(d.field2), tB = parseFloat(d.field3);
       var pCh = parseFloat(d.field4) || 0, pSol = parseFloat(d.field5) || 0;
       var pTot = entDe(d.field6), pBal = entDe(d.field7), kWhRes = kWhDe(d.field8);
-      var pRes = pTot - pSol, cuve = pctDe(d.field6), batt = pctDe(d.field7), bits = bitsDe(d.field8);
+      var pRes = pTot - pSol, bits = -1;   // bits lus dans le status ci-dessous
       S.sol = pSol; S.tot = pTot; S.res = pRes; S.bal = pBal; S.ch = pCh;
       S.t = Date.parse(d.created_at); S.age = isNaN(S.t) ? 0 : (Date.now() - S.t) / 60000;
 
@@ -529,9 +541,11 @@ function rafraichir() {
 
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W");
-      // champ « status » ThingSpeak : "tension secteur ; température intérieure ; courrier ; recharge VE (0 / 1 / puissance W) ; humidité intérieure ; bits d'état (hexa) ; puissance batterie (W)" (envoyé par l'ESP32)
+      // champ « status » : tension ; temp. intérieure ; courrier ; recharge VE ; humidité ; bits (hexa) ;
+      // puissance batterie (W) ; heure Spring ; heure Tesla ; % cuve ; % batterie (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
-      if (st.length >= 6 && /^[0-9A-Fa-f]{1,3}$/.test(st[5])) bits = parseInt(st[5], 16);   // 6e valeur : bits d'état en hexadécimal (sinon : ancien format dans le champ 8)
+      var cuve = pctStatus(st, 9), batt = pctStatus(st, 10);   // % cuve / batterie en clair dans le status
+      if (st.length >= 6 && /^[0-9A-Fa-f]{1,3}$/.test(st[5])) bits = parseInt(st[5], 16);   // 6e valeur : bits d'état en hexadécimal
       var pBat = (st.length >= 7 && /^-?\d{1,5}$/.test(st[6])) ? parseInt(st[6], 10) : null;   // 7e valeur : puissance batterie (W, + charge / - décharge), null = inconnue
       S.volt = (v > 200 && v < 260) ? v : NaN;
       var cr = st.length >= 3 ? st[2] : null;   // courrier : "" = rien, "?" = reçu (heure inconnue), "HH:MM" = reçu à cette heure ; null = pas d'info
@@ -572,7 +586,7 @@ function rafraichir() {
       if (id > lastId) {
         var l = ligneDe(d);
         if (l) {
-          lastId = id; lignes.push(l); if (lignes.length > 360) lignes.shift();
+          lastId = id; lignes.push(l); if (lignes.length > 1440) lignes.shift();
           spark("Sol", l.sol); spark("Tot", l.tot); spark("Res", l.res); spark("Bat", l.bat === null ? 0 : l.bat); majRec();
           if (chartsPrets && !$("histo").hidden) dessiner();
         }
@@ -767,7 +781,7 @@ function startTime() {
 document.addEventListener("visibilitychange", function () { if (!document.hidden) { rafraichir(); } });
 startTime(); chargerTempo();
 chargerConso().then(function () { rafraichir(); });
-setInterval(rafraichir, 20000);
+setInterval(rafraichir, 5000);
 setInterval(chargerTemp, 600000);
 chargerMM24h(); setInterval(chargerMM24h, 1800000);
 go(location.hash.slice(1));
