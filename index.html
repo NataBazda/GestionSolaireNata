@@ -205,7 +205,7 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
   <div class="chips c4">
     <div class="chip" id="c_ve"><span class="l">🚗 Recharge VE</span><b id="s_ve">--</b><small id="m_ve">&nbsp;</small></div>
     <div class="chip" id="c_cour"><span class="l">📬 Courrier</span><b id="s_cour">--</b><small id="m_cour">&nbsp;</small></div>
-    <div class="chip" id="c_spring"><span class="l">🚪 Spring</span><b id="s_spring">--</b><small id="m_spring">&nbsp;</small></div>
+    <div class="chip" id="c_mg4"><span class="l">🚪 MG4</span><b id="s_mg4">--</b><small id="m_mg4">&nbsp;</small></div>
     <div class="chip" id="c_tesla"><span class="l">🚪 Tesla</span><b id="s_tesla">--</b><small id="m_tesla">&nbsp;</small></div>
   </div>
 
@@ -358,9 +358,9 @@ function majThermo(id, v) {
 //  Aucune donnée cachée dans les décimales, et pas de lecture de l'ancien format.
 //  bits d'état : 6e valeur du champ « status », en hexadécimal sur 3 chiffres (ex. "00D")
 //            1 = cumulus SdB, 2 = cumulus cuisine, 4 = pompe piscine,
-//            8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
+//            8 = porte MG4 ouverte, 16 = porte Tesla ouverte, 32 = portes non fiables
 //  puissance batterie : 7e valeur du champ « status », en W (+ charge, - décharge ; vide = batterie injoignable)
-//  heure du dernier changement d'état des portes : 8e (Spring) et 9e (Tesla) valeurs du « status », "HH:MM" ou "jj/mm HH:MM"
+//  heure du dernier changement d'état des portes : 8e (MG4) et 9e (Tesla) valeurs du « status », "HH:MM" ou "jj/mm HH:MM"
 //  niveau cuve : 10e valeur du « status » en % ; niveau batterie : 11e valeur en % (vide = inconnu)
 function entDe(s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; }
 function kWhDe(s) { return parseFloat(s) || 0; }
@@ -494,15 +494,15 @@ function chargerConso() {
 }
 
 // ---------------- Garage : lu dans les bits d'état du « status » (voir BitsEtats() dans le .ino)
-//   8 = porte Spring ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
+//   8 = porte MG4 ouverte, 16 = porte Tesla ouverte, 32 = état des portes non fiable (module Tuya hors ligne)
 //   La recharge VE n'est pas dans les bits : elle est lue dans le champ « status »
 function porte(id, ouvert, ok, hre) {   // hre : heure du dernier changement d'état ("HH:MM" ou "jj/mm HH:MM", vide = inconnue)
   setText("s_" + id, !ok ? "--" : (ouvert ? "OUVERTE" : "Fermée")); setCls("c_" + id, "chip" + (ok && ouvert ? " ouv" : ""));
   setText("m_" + id, ok && hre ? "depuis " + hre : "\u00a0");
 }
-function majGarage(bits, ve, hSpring, hTesla) {   // ve : recharge VE lue dans le status (0 = OFF, 1 = prise ON, > 100 = en charge, valeur = puissance en W, null = inconnu)
+function majGarage(bits, ve, hMG4, hTesla) {   // ve : recharge VE lue dans le status (0 = OFF, 1 = prise ON, > 100 = en charge, valeur = puissance en W, null = inconnu)
   var ok = bits >= 0 && !(bits & 32);
-  porte("spring", ok && !!(bits & 8), ok, hSpring); porte("tesla", ok && !!(bits & 16), ok, hTesla);
+  porte("mg4", ok && !!(bits & 8), ok, hMG4); porte("tesla", ok && !!(bits & 16), ok, hTesla);
   setText("s_ve", ve === null ? "--" : (ve > 1 ? (ve >= 1000 ? (ve / 1000).toFixed(1) + " kW" : Math.round(ve) + " W") : (ve === 1 ? "En veille" : "OFF")));
   setCls("c_ve", "chip" + (ve >= 1 ? " on" : ""));   // vert dès que la prise est ON (charge ou veille)
 }
@@ -545,7 +545,7 @@ function rafraichir() {
       setText("hSol", Math.round(pSol) + " W"); setText("hTot", Math.round(pTot) + " W");
       setText("hRes", Math.round(pRes) + " W");
       // champ « status » : tension ; temp. intérieure ; courrier ; recharge VE ; humidité ; bits (hexa) ;
-      // puissance batterie (W) ; heure Spring ; heure Tesla ; % cuve ; % batterie (envoyé par l'ESP32)
+      // puissance batterie (W) ; heure MG4 ; heure Tesla ; % cuve ; % batterie (envoyé par l'ESP32)
       var st = String(d.status || "").split(";"), v = parseFloat(st[0]), ti = parseFloat(st[1]);
       var cuve = pctStatus(st, 9), batt = pctStatus(st, 10);   // % cuve / batterie en clair dans le status
       if (st.length >= 6 && /^[0-9A-Fa-f]{1,3}$/.test(st[5])) bits = parseInt(st[5], 16);   // 6e valeur : bits d'état en hexadécimal
@@ -572,7 +572,7 @@ function rafraichir() {
       etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); chaufSalon(pCh);
       var veSt = (st.length >= 4 && /^\d{1,5}$/.test(st[3])) ? parseInt(st[3], 10) : null;   // 4e valeur : recharge VE (0 = OFF, 1 = ON, > 100 = puissance en W)
       var pVE = veSt === null ? null : (veSt > 1 ? veSt : 0);                                 // puissance de recharge pour la barre (null = inconnue)
-      majGarage(bits, veSt, st[7], st[8]);   // 8e et 9e valeurs du status : heure du dernier changement Spring / Tesla
+      majGarage(bits, veSt, st[7], st[8]);   // 8e et 9e valeurs du status : heure du dernier changement MG4 / Tesla
 
       setText("wBal", Math.round(pBal) + " W"); setText("wCh", Math.round(pCh) + " W");
       var cv;   // couverture : (solaire + décharge batterie) / (décharge batterie + consommation réseau)
