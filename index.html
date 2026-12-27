@@ -195,7 +195,7 @@ section#histo{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 #histo>*:nth-child(1),#histo>*:nth-child(2),#histo>*:nth-child(3),#histo>*:nth-child(6),#histo>*:nth-child(7){grid-column:1/-1}
 .graph{height:260px}
 iframe.ts1{max-width:31%}
-#c_pompe{grid-column:1/-1}
+#c_salon{grid-column:1/-1}
 section#alertes{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 #alertes>h2,#alertes>.liens{grid-column:1/-1}
 }
@@ -252,6 +252,8 @@ section#alertes{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
     <div class="chip" id="c_sdb"><span class="l">🚿 Cumulus SdB</span><b id="s_sdb">--</b></div>
     <div class="chip" id="c_cuis"><span class="l">🍳 Cumulus cuis.</span><b id="s_cuis">--</b></div>
     <div class="chip" id="c_pompe"><span class="l">🌊 Pompe piscine</span><b id="s_pompe">--</b></div>
+    <div class="chip" id="c_pac" hidden><span class="l">♨️ Chauf. piscine</span><b id="s_pac">--</b></div>
+    <div class="chip" id="c_salon"><span class="l" id="lblSalon">🛋️ Chauf. salon</span><b id="s_salon">--</b></div>
   </div>
 
   <h2>🚗 Garage et courrier</h2>
@@ -560,6 +562,15 @@ function majGarage(bits, ve, hMG4, hTesla) {   // ve : recharge VE lue dans le s
   setCls("c_ve", "chip" + (ve >= 1 ? " on" : ""));   // vert dès que la prise est ON (charge ou veille)
 }
 
+// 8 blocs visibles : si le chauffage piscine est OFF (ou inconnu avant la mise
+// a jour du .ino), son bloc est masque ; sinon, si pas de courrier, c'est le
+// bloc courrier qui est masque.
+function majBlocs(pacOn, courrier) {
+  var cPac = $("c_pac"), cCour = $("c_cour"), cVe = $("c_ve");
+  if (!pacOn) { cPac.hidden = true; cCour.hidden = false; cVe.style.gridColumn = ""; }
+  else if (!courrier) { cPac.hidden = false; cCour.hidden = true; cVe.style.gridColumn = "1/-1"; }
+  else { cPac.hidden = false; cCour.hidden = false; cVe.style.gridColumn = ""; }
+}
 function etat(id, on) { setText("s_" + id, on === null ? "--" : (on ? "ON" : "OFF")); setCls("c_" + id, "chip" + (on ? " on" : "")); }
 
 // Dernière mesure : d'abord le relais Free (data.json, toutes les 5 s),
@@ -617,12 +628,13 @@ function rafraichir() {
       var cumulusOn = cod ? !!(bits & 1) : ((pBal > 100 && pBal < 900) || pBal > 1000);
       var cuisineOn = cod ? !!(bits & 2) : ((pBal > 2050) || (pBal > 900 && pBal < 980));
       var pompeOn = cod ? !!(bits & 4) : null;
+      var pacOn = cod ? !!(bits & 64) : null;   // bit 64 = chauffage piscine (ajoute dans BitsEtats du .ino)
       if (!isNaN(batt)) { S.batPct = batt; majNiveau("Bat", batt, 20, 50, "#16a34a"); majMMBat(); }
       if (!isNaN(cuve)) { S.cuve = cuve; majNiveau("Cuve", cuve, 15, 40, "#0ea5e9"); majLitresCuve(cuve); }
       setText("hBat", pBat === null ? "-- W" : (pBat > 0 ? "+" : "") + pBat + " W");
       setText("hBatSub", pBat === null ? "\u00a0" : (pBat > 0 ? "en charge" : (pBat < 0 ? "en décharge" : "au repos")) + (isNaN(batt) ? "" : " · " + Math.round(batt) + " %"));
       setCls("tBat", "t " + (pBat > 0 ? "good" : (pBat < 0 ? "bad" : "")));   // vert = charge, rouge = décharge
-      etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); chaufSalon(pCh);
+      etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); etat("pac", pacOn); chaufSalon(pCh); majBlocs(pacOn, !!cr);
       var veSt = (st.length >= 4 && /^\d{1,5}$/.test(st[3])) ? parseInt(st[3], 10) : null;   // 4e valeur : recharge VE (0 = OFF, 1 = ON, > 100 = puissance en W)
       var pVE = veSt === null ? null : (veSt > 1 ? veSt : 0);                                 // puissance de recharge pour la barre (null = inconnue)
       majGarage(bits, veSt, st[7], st[8]);   // 8e et 9e valeurs du status : heure du dernier changement MG4 / Tesla
