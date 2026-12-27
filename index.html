@@ -217,12 +217,19 @@ section#alertes{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .ts>iframe{margin:5px}
 .sheet{top:0;right:0;bottom:0;left:0}
 }
+html.sombre{--c:#1e293b;--tx:#e2e8f0;--mu:#94a3b8;--ac:#3b82f6;--bd:#334155;--bg:#0f172a;--ok:#4ade80;--ko:#f87171;--tau:#60a5fa;--tma:#4ade80;--tar:#f87171;--thc:#a78bfa}
+html.sombre .ban{background:#450a0a;color:#fecaca;border-color:#7f1d1d}
+html.sombre .tube{background:repeating-linear-gradient(to top,#334155 0 1px,#1e293b 1px 12px)}
+html.sombre .bulbe{border-color:#475569}
+html.sombre .thermo.bat .tube{background:repeating-linear-gradient(to top,transparent 0 21px,#475569 21px 23px),#1e293b}
+html.sombre .thermo.cuve .tube{background:repeating-linear-gradient(to top,transparent 0 24px,#475569 24px 26px),#1e293b}
+#btnTheme{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:12px;min-height:36px;min-width:40px;padding:4px 8px;font-size:1.05rem;cursor:pointer}
 </style>
 </head>
 <body>
 <header class="top">
   <div><b>☀️ Nata</b><span id="time"></span></div>
-  <div class="topr"><span id="dotCo" class="dot" title="Connexion aux données"></span>
+  <div class="topr"><button id="btnTheme" type="button" title="Mode sombre / clair">🌙</button><span id="dotCo" class="dot" title="Connexion aux données"></span>
   <button id="bell" type="button" onclick="go('alertes')" aria-label="Alertes">🔔<i id="nbAl" hidden>0</i></button></div>
 </header>
 
@@ -698,7 +705,7 @@ function majBarres(v) {
 var chartsPrets = false, chargeDemande = false, chart_Graphique, chart_Graphique_Temp, options_Graphique, options_Graphique_Temp;
 var mqSombre = window.matchMedia("(prefers-color-scheme: dark)");
 function themeGraph(o) {
-  var tc = mqSombre.matches ? "#e2e8f0" : "#0f172a", gc = mqSombre.matches ? "#334155" : "#e2e8f0";
+  var tc = (mqSombre.matches||document.documentElement.classList.contains("sombre")) ? "#e2e8f0" : "#0f172a", gc = (mqSombre.matches||document.documentElement.classList.contains("sombre")) ? "#334155" : "#e2e8f0";
   o.titleTextStyle = { color: tc }; o.legend.textStyle = { color: tc };
   ["hAxis", "vAxis"].forEach(function (a) { o[a].textStyle = { color: tc }; o[a].titleTextStyle = { color: tc }; o[a].gridlines = { color: gc }; });
 }
@@ -845,6 +852,11 @@ setInterval(rafraichir, 5000);
 setInterval(chargerTemp, 600000);
 chargerMM24h(); setInterval(chargerMM24h, 1800000);
 go(location.hash.slice(1));
+</script>
+<script>
+(function(){var b=document.getElementById("btnTheme");function maj(){b.textContent=document.documentElement.classList.contains("sombre")?"☀️":"🌙";}
+try{if(localStorage.getItem("themeNata")==="sombre")document.documentElement.classList.add("sombre");}catch(e){}
+maj();b.onclick=function(){var s=document.documentElement.classList.toggle("sombre");try{localStorage.setItem("themeNata",s?"sombre":"clair");}catch(e){}maj();if(window.dessiner)window.dessiner();};})();
 </script>
 </body>
 </html>
