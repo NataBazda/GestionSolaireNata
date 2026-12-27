@@ -162,6 +162,60 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms !important}}
 
 .chips.c4{grid-template-columns:1fr 1fr}
+/* ===== iPad horizontal (1024x768) et grands ecrans paysage ===== */
+@media (min-width:900px) and (orientation:landscape){
+html{font-size:17px}
+main{max-width:980px;padding:12px 12px 16px}
+.nav{max-width:980px}
+.top{padding-left:20px;padding-right:20px}
+section#accueil{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#accueil>*:nth-child(1),#accueil>*:nth-child(2),#accueil>*:nth-child(3){grid-column:1/-1}
+#accueil>*:nth-child(4){grid-column:1;grid-row:4}
+#accueil>*:nth-child(5){grid-column:1;grid-row:5}
+#accueil>*:nth-child(6){grid-column:2;grid-row:4}
+#accueil>*:nth-child(7){grid-column:2;grid-row:5}
+#accueil>*:nth-child(8){grid-column:1/-1;grid-row:6}
+#accueil>*:nth-child(9){grid-column:1/-1;grid-row:7}
+#accueil>*:nth-child(10){grid-column:1/-1;grid-row:8}
+#accueil>*:nth-child(11){grid-column:1;grid-row:9}
+#accueil>*:nth-child(12){grid-column:2;grid-row:9}
+#accueil>*:nth-child(13){grid-column:1/-1;grid-row:10}
+.hero{grid-template-columns:repeat(4,1fr);gap:12px}
+.t b{font-size:1.9rem}
+.chips{grid-template-columns:1fr 1fr;gap:10px}
+.chip{padding:12px 8px}
+.chip .l{font-size:.82rem}
+.chip b{font-size:1.25rem}
+.chip small{font-size:.75rem}
+.thermo{max-width:120px}
+.thermo>b{font-size:.78rem}
+.thermo .val{font-size:1.3rem}
+.thermo small{font-size:.72rem}
+section#histo{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#histo>*:nth-child(1),#histo>*:nth-child(2),#histo>*:nth-child(3),#histo>*:nth-child(6),#histo>*:nth-child(7){grid-column:1/-1}
+.graph{height:260px}
+iframe.ts1{max-width:31%}
+#c_pompe{grid-column:1/-1}
+section#alertes{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+#alertes>h2,#alertes>.liens{grid-column:1/-1}
+}
+/* ===== Vieux Safari (iPad Air 1, iOS 12) : valeurs de repli ===== */
+@supports not (background:color-mix(in srgb,red 10%,white)){
+.chip.on{background:#dcfce7}
+.chip.ouv{background:#fef3c7}
+.pill.ok{background:#dcfce7}
+.pill.bad{background:#fee2e2}
+.nav button.on{background:#dbeafe}
+.thermo.cuve .merc{background:linear-gradient(to top,var(--col),#7dd3fc)}
+}
+@supports not (inset:0){
+.topr>*{margin-left:10px}
+.sub>span{margin-right:14px}
+.tempo>span{margin-right:16px}
+.liens>a{margin-right:18px}
+.ts>iframe{margin:5px}
+.sheet{top:0;right:0;bottom:0;left:0}
+}
 </style>
 </head>
 <body>
@@ -198,7 +252,6 @@ iframe.ts1{width:100%;max-width:450px;height:250px;border:1px solid var(--bd);bo
     <div class="chip" id="c_sdb"><span class="l">🚿 Cumulus SdB</span><b id="s_sdb">--</b></div>
     <div class="chip" id="c_cuis"><span class="l">🍳 Cumulus cuis.</span><b id="s_cuis">--</b></div>
     <div class="chip" id="c_pompe"><span class="l">🌊 Pompe piscine</span><b id="s_pompe">--</b></div>
-    <div class="chip" id="c_salon"><span class="l" id="lblSalon">🛋️ Chauf. salon</span><b id="s_salon">--</b></div>
   </div>
 
   <h2>🚗 Garage et courrier</h2>
