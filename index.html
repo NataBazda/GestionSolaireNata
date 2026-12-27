@@ -168,7 +168,7 @@ html{font-size:17px}
 main{max-width:980px;padding:12px 12px 16px}
 .nav{max-width:980px}
 .top{padding-left:20px;padding-right:20px}
-section#accueil{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+section#accueil{grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
 #accueil>*:nth-child(1),#accueil>*:nth-child(2),#accueil>*:nth-child(3){grid-column:1/-1}
 #accueil>*:nth-child(4){grid-column:1;grid-row:4}
 #accueil>*:nth-child(5){grid-column:1;grid-row:5}
@@ -196,6 +196,7 @@ section#histo{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .graph{height:260px}
 iframe.ts1{max-width:31%}
 #c_salon{grid-column:1/-1}
+#accueil>.chips{grid-auto-rows:1fr}
 section#alertes{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 #alertes>h2,#alertes>.liens{grid-column:1/-1}
 }
@@ -252,8 +253,8 @@ section#alertes{grid-template-columns:1fr 1fr;gap:12px;align-items:start}
     <div class="chip" id="c_sdb"><span class="l">🚿 Cumulus SdB</span><b id="s_sdb">--</b></div>
     <div class="chip" id="c_cuis"><span class="l">🍳 Cumulus cuis.</span><b id="s_cuis">--</b></div>
     <div class="chip" id="c_pompe"><span class="l">🌊 Pompe piscine</span><b id="s_pompe">--</b></div>
-    <div class="chip" id="c_pac" hidden><span class="l">♨️ Chauf. piscine</span><b id="s_pac">--</b></div>
-    <div class="chip" id="c_salon"><span class="l" id="lblSalon">🛋️ Chauf. salon</span><b id="s_salon">--</b></div>
+    <div class="chip" id="c_pac"><span class="l">♨️ Chauf. piscine</span><b id="s_pac">--</b></div>
+    <div class="chip" id="c_salon"><span class="l" id="lblSalon">♨️ Chauffage</span><b id="s_salon">--</b></div>
   </div>
 
   <h2>🚗 Garage et courrier</h2>
@@ -484,13 +485,13 @@ function chargerMM24h() {
     .catch(function (e) { console.warn("Min/max 24 h indisponibles :", e); });
 }
 
-// ---------------- Saison : la pompe à chaleur du salon fait de la clim en été
+// ---------------- Saison : la pompe à chaleur de la maison fait de la clim en été
 var ETE_DEBUT = 6, ETE_FIN = 9;   // mois (inclus) pendant lesquels on affiche « Clim » au lieu de « Chauffage »
 function saisonEte() { var m = new Date().getMonth() + 1; return m >= ETE_DEBUT && m <= ETE_FIN; }
 function majSaison() {
   var ete = saisonEte();
-  setText("lblSalon", ete ? "❄️ Clim salon" : "🛋️ Chauf. salon");
-  setText("lblCh", ete ? "❄️ Clim : " : "♨️ Chauffage : ");
+  setText("lblSalon", ete ? "❄️ Climatisation" : "♨️ Chauffage");
+  setText("lblCh", ete ? "❄️ Climatisation : " : "♨️ Chauffage : ");
   setText("lblBarCh", ete ? "❄️ Clim" : "♨️ Chauffage");
 }
 // Tuile salon : pompe à chaleur NON pilotée par l'ESP -> cadre vert quand elle consomme (> 100 W)
@@ -562,15 +563,6 @@ function majGarage(bits, ve, hMG4, hTesla) {   // ve : recharge VE lue dans le s
   setCls("c_ve", "chip" + (ve >= 1 ? " on" : ""));   // vert dès que la prise est ON (charge ou veille)
 }
 
-// 8 blocs visibles : si le chauffage piscine est OFF (ou inconnu avant la mise
-// a jour du .ino), son bloc est masque ; sinon, si pas de courrier, c'est le
-// bloc courrier qui est masque.
-function majBlocs(pacOn, courrier) {
-  var cPac = $("c_pac"), cCour = $("c_cour"), cVe = $("c_ve");
-  if (!pacOn) { cPac.hidden = true; cCour.hidden = false; cVe.style.gridColumn = ""; }
-  else if (!courrier) { cPac.hidden = false; cCour.hidden = true; cVe.style.gridColumn = "1/-1"; }
-  else { cPac.hidden = false; cCour.hidden = false; cVe.style.gridColumn = ""; }
-}
 function etat(id, on) { setText("s_" + id, on === null ? "--" : (on ? "ON" : "OFF")); setCls("c_" + id, "chip" + (on ? " on" : "")); }
 
 // Dernière mesure : d'abord le relais Free (data.json, toutes les 5 s),
@@ -634,7 +626,7 @@ function rafraichir() {
       setText("hBat", pBat === null ? "-- W" : (pBat > 0 ? "+" : "") + pBat + " W");
       setText("hBatSub", pBat === null ? "\u00a0" : (pBat > 0 ? "en charge" : (pBat < 0 ? "en décharge" : "au repos")) + (isNaN(batt) ? "" : " · " + Math.round(batt) + " %"));
       setCls("tBat", "t " + (pBat > 0 ? "good" : (pBat < 0 ? "bad" : "")));   // vert = charge, rouge = décharge
-      etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); etat("pac", pacOn); chaufSalon(pCh); majBlocs(pacOn, !!cr);
+      etat("sdb", cumulusOn); etat("cuis", cuisineOn); etat("pompe", pompeOn); etat("pac", pacOn); chaufSalon(pCh);
       var veSt = (st.length >= 4 && /^\d{1,5}$/.test(st[3])) ? parseInt(st[3], 10) : null;   // 4e valeur : recharge VE (0 = OFF, 1 = ON, > 100 = puissance en W)
       var pVE = veSt === null ? null : (veSt > 1 ? veSt : 0);                                 // puissance de recharge pour la barre (null = inconnue)
       majGarage(bits, veSt, st[7], st[8]);   // 8e et 9e valeurs du status : heure du dernier changement MG4 / Tesla
