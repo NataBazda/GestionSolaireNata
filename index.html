@@ -224,6 +224,7 @@ html.sombre .bulbe{border-color:#475569}
 html.sombre .thermo.bat .tube{background:repeating-linear-gradient(to top,transparent 0 21px,#475569 21px 23px),#1e293b}
 html.sombre .thermo.cuve .tube{background:repeating-linear-gradient(to top,transparent 0 24px,#475569 24px 26px),#1e293b}
 #btnTheme{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:12px;min-height:36px;min-width:40px;padding:4px 8px;font-size:1.05rem;cursor:pointer}
+@media (max-width:899px){#gridGarage #c_ve{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -256,7 +257,7 @@ html.sombre .thermo.cuve .tube{background:repeating-linear-gradient(to top,trans
   </div>
 
   <h2>🔌 Équipements</h2>
-  <div class="chips c4">
+  <div class="chips c4" id="gridEquip">
     <div class="chip" id="c_sdb"><span class="l">🚿 Cumulus SdB</span><b id="s_sdb">--</b></div>
     <div class="chip" id="c_cuis"><span class="l">🍳 Cumulus cuis.</span><b id="s_cuis">--</b></div>
     <div class="chip" id="c_pompe"><span class="l">🌊 Pompe piscine</span><b id="s_pompe">--</b></div>
@@ -264,8 +265,8 @@ html.sombre .thermo.cuve .tube{background:repeating-linear-gradient(to top,trans
     <div class="chip" id="c_salon"><span class="l" id="lblSalon">♨️ Chauffage</span><b id="s_salon">--</b></div>
   </div>
 
-  <h2>🚗 Garage et courrier</h2>
-  <div class="chips c4">
+  <h2 id="titreGarage">🚗 Garage et courrier</h2>
+  <div class="chips c4" id="gridGarage">
     <div class="chip" id="c_ve"><span class="l">🚗 Recharge VE</span><b id="s_ve">--</b><small id="m_ve">&nbsp;</small></div>
     <div class="chip" id="c_cour"><span class="l">📬 Courrier</span><b id="s_cour">--</b><small id="m_cour">&nbsp;</small></div>
     <div class="chip" id="c_mg4"><span class="l">🚪 MG4</span><b id="s_mg4">--</b><small id="m_mg4">&nbsp;</small></div>
@@ -857,6 +858,13 @@ go(location.hash.slice(1));
 (function(){var b=document.getElementById("btnTheme");function maj(){b.textContent=document.documentElement.classList.contains("sombre")?"☀️":"🌙";}
 try{if(localStorage.getItem("themeNata")==="sombre")document.documentElement.classList.add("sombre");}catch(e){}
 maj();b.onclick=function(){var s=document.documentElement.classList.toggle("sombre");try{localStorage.setItem("themeNata",s?"sombre":"clair");}catch(e){}maj();if(window.dessiner)window.dessiner();};})();
+</script>
+<script>
+(function(){var cour=document.getElementById("c_cour"),eq=document.getElementById("gridEquip"),ga=document.getElementById("gridGarage"),ti=document.getElementById("titreGarage"),ve=document.getElementById("c_ve");
+function placer(){var large=window.matchMedia("(min-width:900px) and (orientation:landscape)").matches;
+if(large){if(cour.parentNode!==ga)ga.insertBefore(cour,ve.nextSibling);ti.textContent="🚗 Garage et courrier";}
+else{if(cour.parentNode!==eq)eq.appendChild(cour);ti.textContent="🚗 Garage";}}
+placer();window.addEventListener("resize",placer);window.addEventListener("orientationchange",function(){setTimeout(placer,300);});})();
 </script>
 </body>
 </html>
